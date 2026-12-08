@@ -123,15 +123,19 @@ public class AuthenticationFlowService {
         // would be typing the PIN directly into the chat.
         screenService.sendCodeEntryFlow(to, "Enter PIN:", "Enter PIN");
     }
-
-    public void handleLogout(String to, UserSession session) {
+        public void handleLogout(String to, UserSession session) {
         inactivityTimeoutService.cancelTimeout(to);
+
+        // Change the session NOW, not inside the delayed task below.
+        // ConversationService saves the session as soon as this message
+        // has been handled; anything changed 3 seconds later would never
+        // be stored, so the person would stay logged in.
+        session.setAuthenticated(false);
+        session.setStep("welcome");
+        session.setNewSession(true);
 
         CompletableFuture.runAsync(
                 () -> {
-                    session.setAuthenticated(false);
-                    session.setStep("welcome");
-                    session.setNewSession(true);
                     try {
                         messageService.sendTextMessage(to, "You have successfully logged out. Please type 'Hi' to start a new session.");
                     } catch (Exception err) {
@@ -140,5 +144,5 @@ public class AuthenticationFlowService {
                 },
                 CompletableFuture.delayedExecutor(LOGOUT_DELAY_SECONDS, TimeUnit.SECONDS)
         );
-    }
+    }    
 }
