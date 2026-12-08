@@ -56,7 +56,7 @@ class AuthenticationFlowServiceTest {
     private LoginLockoutService lockoutService;
     private LoginVerificationService loginVerificationService;
     private AuthenticationFlowService authFlowService;
-
+    
     private RegisteredUserStore freshUserStore() {
         RegisteredUserRepository repository = mock(RegisteredUserRepository.class);
         FakeRepositories.wireAsInMemoryStore(repository, com.mfstechnologies.mymobi.model.RegisteredUser::getPhoneNumber);
@@ -170,8 +170,7 @@ class AuthenticationFlowServiceTest {
         session.setLoginUpn("19999999");
 
         flowWithRealUser.handleLoginEnterPin(FROM, "00000", session);
-
-        assertThat(session.getLoginAttempts()).isEqualTo(1);
+                assertThat(session.getLoginAttempts()).isEqualTo(1);
         assertThat(session.getStep()).isEqualTo("login_enter_pin");
         verify(messageService).sendTextMessage(eq(FROM), contains("2 attempt(s) remaining"));
         // WORKSTREAM E: the Flow must be re-sent so the retry also
@@ -208,5 +207,19 @@ class AuthenticationFlowServiceTest {
         authFlowService.handleLogout(FROM, session);
 
         verify(inactivityTimeoutService).cancelTimeout(FROM);
+    }
+
+    @Test
+    void logoutResetsTheSessionImmediately() {
+        UserSession session = new UserSession();
+        session.setAuthenticated(true);
+        session.setStep("main_menu");
+        session.setNewSession(false);
+
+        authFlowService.handleLogout(FROM, session);
+
+        assertThat(session.isAuthenticated()).isFalse();
+        assertThat(session.getStep()).isEqualTo("welcome");
+        assertThat(session.isNewSession()).isTrue();
     }
 }
